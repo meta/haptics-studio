@@ -248,7 +248,7 @@
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.6.0",
-    "@babel/core": "7.28.4",
+    "@babel/core": "7.29.6",
     "@babel/preset-env": "7.29.5",
     "@babel/preset-react": "7.27.1",
     "@hot-loader/react-dom": "16.13.0",
