@@ -130,6 +130,21 @@ export default function ContextMenu(props: ContextMenuProps): JSX.Element {
             {lang('editor.duplicate')}
             <aside>{`${shortcut}D`}</aside>
           </span>
+          {!isSample &&
+          currentClipId &&
+          selectedClips.length === 1 &&
+          selectedClips[0] === currentClipId &&
+          currentClip?.audio?.hapticPath ? (
+            <span
+              onClick={() => {
+                dispatch(
+                  actions.project.requestReloadHaptic({clipId: currentClipId}),
+                );
+                onDismiss();
+              }}>
+              {lang('editor.reload-haptic')}
+            </span>
+          ) : null}
           {!currentClip?.audio?.exists && currentClip?.audio?.path ? (
             <span onClick={onAudioRelocate}>
               {lang('editor.missing-file-button')}

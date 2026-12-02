@@ -9,6 +9,7 @@ import {v4 as uuidv4} from 'uuid';
 
 import type {PayloadAction} from '@reduxjs/toolkit';
 import {DefaultEmptyClipDuration} from '../../../globals/constants';
+import {timelineFor} from '../../../globals/utils';
 import {defaultDspSettings} from '../../dsp';
 import {Clip, ClipGroup} from '../../types';
 import {HapticData} from '../../../../../main/src/hapticsSdk';
@@ -185,6 +186,29 @@ export const clipsReducers = {
     _state: ProjectState,
     _action: PayloadAction<{clipId: string; haptic: HapticData}>,
   ) {},
+
+  requestReloadHaptic(
+    _state: ProjectState,
+    _action: PayloadAction<{clipId: string}>,
+  ) {},
+
+  reloadHapticSuccess(
+    state: ProjectState,
+    action: PayloadAction<{clipId: string; haptic: HapticData}>,
+  ) {
+    const {clipId, haptic} = action.payload;
+    const clip = state.clips[clipId];
+    if (!clip) return;
+
+    clip.timeline = timelineFor(haptic);
+    clip.hasChanges = {amplitude: false, frequency: false};
+    clip.state.present.haptic = haptic;
+    clip.state.present.selectedPoints = [];
+    clip.state.present.selectedEmphasis = undefined;
+    // Reload establishes a new baseline for subsequent edits.
+    clip.state.past = [];
+    clip.state.future = [];
+  },
 
   /**
    * Update haptic failed

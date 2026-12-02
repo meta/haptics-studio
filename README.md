@@ -275,6 +275,13 @@ yarn test:e2e
 
 ```
 
+## Reloading Imported Haptic Clips
+
+After overwriting an imported `.haptic` in another tool, right-click the clip
+in the Navigator and choose **Reload from .haptic**. This replaces the haptic
+envelopes in the current project, clears the clip's undo history, and sends
+the updated clip to connected companions. Save the project to keep the change.
+
 ## Export Formats
 
 | Format          | Extension                 | Description                                                   | Method                                       |

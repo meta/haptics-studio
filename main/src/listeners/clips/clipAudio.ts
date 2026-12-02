@@ -10,6 +10,7 @@
  */
 
 import {dialog} from 'electron';
+import fs from 'fs';
 import {isEmpty, isNil} from 'lodash';
 import path from 'path';
 import {IpcInvokeChannel, IpcSendChannel} from '../../../../shared';
@@ -25,7 +26,7 @@ import Constants from '../../common/constants';
 import MainApplication from '../../application';
 import {PathManager} from '../../services';
 import Project, {Clip, ClipInfo} from '../../common/project';
-import {validateJsonString, getWaveform} from '../../hapticsSdk';
+import {HapticData, validateJsonString, getWaveform} from '../../hapticsSdk';
 import WSServer from '../../wsServer';
 // @oss-disable
 import {getSplitChannels} from '../../common/utils';
@@ -142,6 +143,60 @@ export function hapticUpdate(): void {
       return {status: 'ok'};
     },
     PostActionPresets.clipUpdate,
+  );
+}
+
+/**
+ * Reload an imported haptic clip from its source file.
+ */
+export function reloadHaptic(): void {
+  createIPCHandler<{clipId: string; sessionId: string}, {haptic: HapticData}>(
+    IpcInvokeChannel.ReloadHaptic,
+    ({clipId, sessionId}) => {
+      const project = Project.instance;
+      if (sessionId !== project.getState().sessionId) {
+        return {status: 'canceled'};
+      }
+      const clip = project.getClipById(clipId);
+      const source = clip?.audioAsset?.hapticPath;
+      if (
+        !clip ||
+        !source ||
+        !path.isAbsolute(source) ||
+        path.extname(source).toLowerCase() !== '.haptic' ||
+        Project.isSampleProject()
+      ) {
+        return {
+          status: 'error',
+          message: 'This clip has no reloadable .haptic source.',
+        };
+      }
+
+      let json: string;
+      try {
+        json = fs.readFileSync(source, 'utf8');
+      } catch {
+        return {status: 'error', message: `Could not read ${source}.`};
+      }
+      if (!validateJsonString(json)) {
+        return {
+          status: 'invalid',
+          message: `${source} is not a valid haptic file.`,
+        };
+      }
+      const haptic = JSON.parse(json) as HapticData;
+      if (!Array.isArray(haptic.signals?.continuous?.envelopes?.amplitude)) {
+        return {
+          status: 'invalid',
+          message: `${source} has no continuous amplitude envelope.`,
+        };
+      }
+
+      project.updateClip(clipId, {...clip, haptic});
+      WSServer.instance.sendClipUpdate(clipId);
+      return {payload: {haptic}};
+    },
+    {markDirty: true, reloadMenu: true},
   );
 }
 
@@ -280,6 +335,7 @@ export function addAudioToClip(): void {
 export default function bindAudioHandlers(): void {
   splitStereoClip();
   hapticUpdate();
+  reloadHaptic();
   relocateAsset();
   addAudioToClip();
 }

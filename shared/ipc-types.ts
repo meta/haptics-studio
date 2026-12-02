@@ -516,6 +516,10 @@ export interface IpcInvokeMap {
     request: HapticUpdateRequest;
     response: void;
   };
+  [IpcInvokeChannel.ReloadHaptic]: {
+    request: {clipId: string; sessionId: string};
+    response: {haptic: HapticData};
+  };
   [IpcInvokeChannel.RelocateAsset]: {
     request: RelocateAssetRequest;
     response: RelocateAssetResponse;

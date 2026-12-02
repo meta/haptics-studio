@@ -239,6 +239,39 @@ export function registerProjectListeners(
   });
 
   listenerMiddleware.startListening({
+    actionCreator: projectSlice.actions.requestReloadHaptic,
+    effect: async (action, listenerApi) => {
+      const {clipId} = action.payload;
+      const {sessionId} = (listenerApi.getState() as RootState).project;
+      if (!sessionId) return;
+
+      const res = await typedInvoke(IpcInvokeChannel.ReloadHaptic, {
+        clipId,
+        sessionId,
+      });
+      if ((listenerApi.getState() as RootState).project.sessionId !== sessionId) {
+        return;
+      }
+      if (res.status === 'ok' && res.payload?.haptic) {
+        listenerApi.dispatch(
+          projectSlice.actions.reloadHapticSuccess({
+            clipId,
+            haptic: res.payload.haptic,
+          }),
+        );
+      } else if (res.status !== 'canceled') {
+        listenerApi.dispatch(
+          appSlice.actions.showSnackbar({
+            text: res.message,
+            snackbarType: SnackbarType.Error,
+            autoDismiss: true,
+          }),
+        );
+      }
+    },
+  });
+
+  listenerMiddleware.startListening({
     actionCreator: projectSlice.actions.updateHapticFailure,
     effect: (action, listenerApi) => {
       listenerApi.dispatch(

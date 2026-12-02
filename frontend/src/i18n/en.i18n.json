@@ -93,6 +93,7 @@
     "remove-clips": "Remove clips",
     "remove-clip-body": "Do you want to remove this clip from the project?",
     "remove-clips-body": "Do you want to remove these clips from the project?",
+    "reload-haptic": "Reload from .haptic",
     "missing-file-button": "Relocate Missing File",
     "group": "Group",
     "ungroup": "Ungroup",
