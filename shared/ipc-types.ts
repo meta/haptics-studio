@@ -204,6 +204,15 @@ export interface HapticUpdateRequest {
   haptic: HapticData;
 }
 
+export interface ReloadHapticRequest {
+  sessionId: string;
+  clipId?: string;
+}
+export interface ReloadHapticResponse {
+  clips: {clipId: string; haptic: HapticData}[];
+  errors: string[];
+}
+
 export interface RelocateAssetRequest {
   clipId: string;
 }
@@ -517,8 +526,8 @@ export interface IpcInvokeMap {
     response: void;
   };
   [IpcInvokeChannel.ReloadHaptic]: {
-    request: {clipId: string; sessionId: string};
-    response: {haptic: HapticData};
+    request: ReloadHapticRequest;
+    response: ReloadHapticResponse;
   };
   [IpcInvokeChannel.RelocateAsset]: {
     request: RelocateAssetRequest;

@@ -13,10 +13,16 @@ import {dialog} from 'electron';
 import fs from 'fs';
 import {isEmpty, isNil} from 'lodash';
 import path from 'path';
-import {IpcInvokeChannel, IpcSendChannel} from '../../../../shared';
+import {
+  IpcInvokeChannel,
+  IpcSendChannel,
+  ReloadHapticRequest,
+  ReloadHapticResponse,
+} from '../../../../shared';
 import {
   createIPCHandler,
   createIPCListener,
+  executePostActions,
   PostActionPresets,
 } from '../ipcHandlerUtils';
 
@@ -147,56 +153,73 @@ export function hapticUpdate(): void {
 }
 
 /**
- * Reload an imported haptic clip from its source file.
+ * Reload imported haptic clips from their source files.
  */
 export function reloadHaptic(): void {
-  createIPCHandler<{clipId: string; sessionId: string}, {haptic: HapticData}>(
+  createIPCHandler<ReloadHapticRequest, ReloadHapticResponse>(
     IpcInvokeChannel.ReloadHaptic,
     ({clipId, sessionId}) => {
       const project = Project.instance;
-      if (sessionId !== project.getState().sessionId) {
-        return {status: 'canceled'};
-      }
-      const clip = project.getClipById(clipId);
-      const source = clip?.audioAsset?.hapticPath;
       if (
-        !clip ||
-        !source ||
-        !path.isAbsolute(source) ||
-        path.extname(source).toLowerCase() !== '.haptic' ||
+        sessionId !== project.getState().sessionId ||
         Project.isSampleProject()
       ) {
-        return {
-          status: 'error',
-          message: 'This clip has no reloadable .haptic source.',
-        };
+        return {status: 'canceled'};
       }
 
-      let json: string;
-      try {
-        json = fs.readFileSync(source, 'utf8');
-      } catch {
-        return {status: 'error', message: `Could not read ${source}.`};
-      }
-      if (!validateJsonString(json)) {
-        return {
-          status: 'invalid',
-          message: `${source} is not a valid haptic file.`,
-        };
-      }
-      const haptic = JSON.parse(json) as HapticData;
-      if (!Array.isArray(haptic.signals?.continuous?.envelopes?.amplitude)) {
-        return {
-          status: 'invalid',
-          message: `${source} has no continuous amplitude envelope.`,
-        };
+      const clipsToReload =
+        clipId === undefined
+          ? project.getClips().filter(clip => clip.audioAsset?.hapticPath)
+          : [project.getClipById(clipId)];
+      const clips: ReloadHapticResponse['clips'] = [];
+      const errors: string[] = [];
+
+      for (const clip of clipsToReload) {
+        const source = clip?.audioAsset?.hapticPath;
+        if (
+          !clip ||
+          !source ||
+          !path.isAbsolute(source) ||
+          path.extname(source).toLowerCase() !== '.haptic'
+        ) {
+          errors.push(
+            clip
+              ? `${clip.name} has no reloadable .haptic source.`
+              : 'The selected clip is no longer in the project.',
+          );
+          continue;
+        }
+
+        let json: string;
+        try {
+          json = fs.readFileSync(source, 'utf8');
+        } catch {
+          errors.push(`Could not read ${source}.`);
+          continue;
+        }
+        if (!validateJsonString(json)) {
+          errors.push(`${source} is not a valid haptic file.`);
+          continue;
+        }
+
+        const haptic = JSON.parse(json) as HapticData;
+        if (!Array.isArray(haptic.signals?.continuous?.envelopes?.amplitude)) {
+          errors.push(`${source} has no continuous amplitude envelope.`);
+          continue;
+        }
+
+        project.updateClip(clip.clipId, {...clip, haptic});
+        clips.push({clipId: clip.clipId, haptic});
       }
 
-      project.updateClip(clipId, {...clip, haptic});
-      WSServer.instance.sendClipUpdate(clipId);
-      return {payload: {haptic}};
+      if (clips.length > 0) {
+        executePostActions({markDirty: true, reloadMenu: true});
+        for (const clip of clips) {
+          WSServer.instance.sendClipUpdate(clip.clipId);
+        }
+      }
+      return {payload: {clips, errors}};
     },
-    {markDirty: true, reloadMenu: true},
   );
 }
 

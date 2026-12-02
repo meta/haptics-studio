@@ -280,7 +280,10 @@ yarn test:e2e
 After overwriting an imported `.haptic` in another tool, right-click the clip
 in the Navigator and choose **Reload from .haptic**. This replaces the haptic
 envelopes in the current project, clears the clip's undo history, and sends
-the updated clip to connected companions. Save the project to keep the change.
+the updated clip to connected companions. Choose **Reload all from .haptic**
+from the same menu to refresh every imported clip with a source path. Missing
+or invalid files leave their clips intact and Studio reports how many reloads
+failed. Save the project to keep the changes.
 
 ## Export Formats
 

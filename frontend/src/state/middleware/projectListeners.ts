@@ -252,22 +252,31 @@ export function registerProjectListeners(
       if ((listenerApi.getState() as RootState).project.sessionId !== sessionId) {
         return;
       }
-      if (res.status === 'ok' && res.payload?.haptic) {
-        listenerApi.dispatch(
-          projectSlice.actions.reloadHapticSuccess({
-            clipId,
-            haptic: res.payload.haptic,
-          }),
-        );
-      } else if (res.status !== 'canceled') {
-        listenerApi.dispatch(
-          appSlice.actions.showSnackbar({
-            text: res.message,
-            snackbarType: SnackbarType.Error,
-            autoDismiss: true,
-          }),
-        );
+      if (res.status === 'canceled') return;
+
+      const {clips = [], errors = []} = res.payload ?? {};
+      if (clips.length > 0) {
+        listenerApi.dispatch(projectSlice.actions.applyReloadedHaptics(clips));
       }
+
+      const firstError = res.message ?? errors[0];
+      if (clipId !== undefined && !firstError) return;
+
+      let text = firstError;
+      if (clipId === undefined && res.status === 'ok') {
+        const count = clips.length;
+        const summary = `Reloaded ${count} ${count === 1 ? 'clip' : 'clips'}.`;
+        text = firstError
+          ? `${summary} ${errors.length} failed. ${firstError}`
+          : summary;
+      }
+      listenerApi.dispatch(
+        appSlice.actions.showSnackbar({
+          text,
+          snackbarType: firstError ? SnackbarType.Error : SnackbarType.Success,
+          autoDismiss: true,
+        }),
+      );
     },
   });
 
