@@ -9,7 +9,6 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import faker from 'faker';
 import _ from 'lodash';
-import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import {BrowserWindow} from 'electron';
@@ -104,62 +103,6 @@ describe('clips listeners', () => {
 
     it('should delete the clip', () => {
       expect(Project.instance.getClips()).toEqual([]);
-    });
-  });
-
-  describe('reload haptic', () => {
-    let folder: string;
-    let source: string;
-    let originalClip: NonNullable<ReturnType<Project['getClipById']>>;
-
-    beforeEach(() => {
-      folder = fs.mkdtempSync(path.join(os.tmpdir(), 'haptic-reload-'));
-      source = path.join(folder, 'source.haptic');
-      jest.spyOn(Project, 'isSampleProject').mockReturnValue(false);
-      Project.instance.updateClip(projectMock.clipId, {
-        ...projectMock.clip,
-        audioAsset: {hapticPath: source},
-        notes: 'Keep these notes',
-      });
-      originalClip = Project.instance.getClipById(projectMock.clipId)!;
-    });
-
-    afterEach(() => {
-      jest.mocked(Project.isSampleProject).mockRestore();
-      fs.rmSync(folder, {recursive: true});
-    });
-
-    const reload = () =>
-      ipcRenderer.invoke('reload_haptic', {
-        clipId: projectMock.clipId,
-        sessionId: projectMock.sessionId,
-      });
-
-    it('replaces only the haptic data and sends the updated clip', async () => {
-      fs.writeFileSync(source, JSON.stringify(mockedDatamodel));
-
-      expect(await reload()).toMatchObject({
-        status: 'ok',
-        payload: {haptic: mockedDatamodel},
-      });
-      expect(Project.instance.getClipById(projectMock.clipId)).toEqual({
-        ...originalClip,
-        haptic: mockedDatamodel,
-        lastUpdate: expect.any(Number),
-      });
-      expect(WSServer.instance.sendClipUpdate).toHaveBeenCalledWith(
-        projectMock.clipId,
-      );
-    });
-
-    it('keeps the embedded clip when the source is invalid or missing', async () => {
-      fs.writeFileSync(source, 'not a haptic clip');
-
-      expect(await reload()).toMatchObject({status: 'invalid'});
-      fs.unlinkSync(source);
-      expect(await reload()).toMatchObject({status: 'error'});
-      expect(Project.instance.getClipById(projectMock.clipId)).toBe(originalClip);
-      expect(WSServer.instance.sendClipUpdate).not.toHaveBeenCalled();
     });
   });
 

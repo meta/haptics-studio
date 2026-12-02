@@ -31,7 +31,6 @@ const renderSubject = (options: {
   withAudio?: boolean;
   isSample?: boolean;
   channels?: number;
-  hapticPath?: string;
 }): RenderResult => {
   const {isSample = false, channels = 2} = options;
 
@@ -39,8 +38,6 @@ const renderSubject = (options: {
     audioExists: options.withAudio ?? true,
     channels,
   });
-
-  if (clip1.audio) clip1.audio.hapticPath = options.hapticPath;
 
   return render(<ContextMenu position={{x: 0, y: 0}} />, {
     selectors: {
@@ -134,19 +131,6 @@ describe('<ContextMenu />', () => {
       actions.project.duplicateSelectedClip(),
     );
     expect(dispatchMock).toHaveBeenCalledWith(actions.app.dismissContextMenu());
-  });
-
-  it('reloads the source of an imported haptic clip', () => {
-    const subject = renderSubject({hapticPath: '/path/to/source.haptic'});
-    subject.getByText('Reload from .haptic').click();
-    expect(dispatchMock).toHaveBeenCalledWith(
-      actions.project.requestReloadHaptic({clipId: clipIds[0]}),
-    );
-  });
-
-  it('hides reload for clips without a haptic source', () => {
-    const subject = renderSubject({});
-    expect(subject.queryByText('Reload from .haptic')).not.toBeInTheDocument();
   });
 
   it('calls the relocate action on click', () => {

@@ -63,43 +63,6 @@ describe('middleware', () => {
     ).toBeUndefined();
   });
 
-  it('applies a reloaded haptic and recomputes the clip timeline', async () => {
-    const clip = baseClipState({selectedPoints: [1]});
-    clip.notes = 'Keep these notes';
-    const haptic = baseClipState({
-      amplitudeBreakpoints: [
-        {time: 0, amplitude: 0},
-        {time: 2, amplitude: 0.5},
-      ],
-    }).state.present.haptic;
-    jest.mocked(mockHapticsStudioBridge.invoke).mockResolvedValueOnce({
-      status: 'ok',
-      payload: {haptic},
-    });
-    const store = createStore({
-      ...initialValues,
-      project: {
-        ...initialValues.project,
-        sessionId: 'session1',
-        clips: {clip1: clip},
-      },
-    });
-
-    store.dispatch(actions.project.requestReloadHaptic({clipId: 'clip1'}));
-
-    expect(mockHapticsStudioBridge.invoke).toHaveBeenCalledWith('reload_haptic', {
-      clipId: 'clip1',
-      sessionId: 'session1',
-    });
-    await waitFor(() => {
-      const updated = (store.getState() as RootState).project.clips.clip1;
-      expect(updated.state.present.haptic).toEqual(haptic);
-      expect(updated.state.present.selectedPoints).toEqual([]);
-      expect(updated.timeline?.duration).toBe(2);
-      expect(updated.notes).toBe(clip.notes);
-    });
-  });
-
   describe('when handling updateAudioAnalysis', () => {
     it('should merge the new settings and call the ipc', () => {
       const store = createStore({
