@@ -10,12 +10,19 @@
  */
 
 import {dialog} from 'electron';
+import fs from 'fs';
 import {isEmpty, isNil} from 'lodash';
 import path from 'path';
-import {IpcInvokeChannel, IpcSendChannel} from '../../../../shared';
+import {
+  IpcInvokeChannel,
+  IpcSendChannel,
+  ReloadHapticRequest,
+  ReloadHapticResponse,
+} from '../../../../shared';
 import {
   createIPCHandler,
   createIPCListener,
+  executePostActions,
   PostActionPresets,
 } from '../ipcHandlerUtils';
 
@@ -25,7 +32,7 @@ import Constants from '../../common/constants';
 import MainApplication from '../../application';
 import {PathManager} from '../../services';
 import Project, {Clip, ClipInfo} from '../../common/project';
-import {validateJsonString, getWaveform} from '../../hapticsSdk';
+import {HapticData, validateJsonString, getWaveform} from '../../hapticsSdk';
 import WSServer from '../../wsServer';
 // @oss-disable
 import {getSplitChannels} from '../../common/utils';
@@ -142,6 +149,77 @@ export function hapticUpdate(): void {
       return {status: 'ok'};
     },
     PostActionPresets.clipUpdate,
+  );
+}
+
+/**
+ * Reload imported haptic clips from their source files.
+ */
+export function reloadHaptic(): void {
+  createIPCHandler<ReloadHapticRequest, ReloadHapticResponse>(
+    IpcInvokeChannel.ReloadHaptic,
+    ({clipId, sessionId}) => {
+      const project = Project.instance;
+      if (
+        sessionId !== project.getState().sessionId ||
+        Project.isSampleProject()
+      ) {
+        return {status: 'canceled'};
+      }
+
+      const clipsToReload =
+        clipId === undefined
+          ? project.getClips().filter(clip => clip.audioAsset?.hapticPath)
+          : [project.getClipById(clipId)];
+      const clips: ReloadHapticResponse['clips'] = [];
+      const errors: string[] = [];
+
+      for (const clip of clipsToReload) {
+        const source = clip?.audioAsset?.hapticPath;
+        if (
+          !clip ||
+          !source ||
+          !path.isAbsolute(source) ||
+          path.extname(source).toLowerCase() !== '.haptic'
+        ) {
+          errors.push(
+            clip
+              ? `${clip.name} has no reloadable .haptic source.`
+              : 'The selected clip is no longer in the project.',
+          );
+          continue;
+        }
+
+        let json: string;
+        try {
+          json = fs.readFileSync(source, 'utf8');
+        } catch {
+          errors.push(`Could not read ${source}.`);
+          continue;
+        }
+        if (!validateJsonString(json)) {
+          errors.push(`${source} is not a valid haptic file.`);
+          continue;
+        }
+
+        const haptic = JSON.parse(json) as HapticData;
+        if (!Array.isArray(haptic.signals?.continuous?.envelopes?.amplitude)) {
+          errors.push(`${source} has no continuous amplitude envelope.`);
+          continue;
+        }
+
+        project.updateClip(clip.clipId, {...clip, haptic});
+        clips.push({clipId: clip.clipId, haptic});
+      }
+
+      if (clips.length > 0) {
+        executePostActions({markDirty: true, reloadMenu: true});
+        for (const clip of clips) {
+          WSServer.instance.sendClipUpdate(clip.clipId);
+        }
+      }
+      return {payload: {clips, errors}};
+    },
   );
 }
 
@@ -280,6 +358,7 @@ export function addAudioToClip(): void {
 export default function bindAudioHandlers(): void {
   splitStereoClip();
   hapticUpdate();
+  reloadHaptic();
   relocateAsset();
   addAudioToClip();
 }
