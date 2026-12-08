@@ -67,6 +67,7 @@ export const IpcInvokeChannel = {
 
   // Clips – audio / haptic
   HapticUpdate: 'haptic_update',
+  ReloadHaptic: 'reload_haptic',
   RelocateAsset: 'relocate_asset',
   AddAudioToClip: 'add_audio_to_clip',
   ExternalAuditioning: 'external_auditioning',

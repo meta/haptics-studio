@@ -9,9 +9,14 @@ import {v4 as uuidv4} from 'uuid';
 
 import type {PayloadAction} from '@reduxjs/toolkit';
 import {DefaultEmptyClipDuration} from '../../../globals/constants';
+import {timelineFor} from '../../../globals/utils';
 import {defaultDspSettings} from '../../dsp';
 import {Clip, ClipGroup} from '../../types';
 import {HapticData} from '../../../../../main/src/hapticsSdk';
+import type {
+  ReloadHapticRequest,
+  ReloadHapticResponse,
+} from '../../../../../shared';
 import {ProjectState} from '../types';
 
 export const clipsReducers = {
@@ -185,6 +190,30 @@ export const clipsReducers = {
     _state: ProjectState,
     _action: PayloadAction<{clipId: string; haptic: HapticData}>,
   ) {},
+
+  requestReloadHaptic(
+    _state: ProjectState,
+    _action: PayloadAction<Pick<ReloadHapticRequest, 'clipId'>>,
+  ) {},
+
+  applyReloadedHaptics(
+    state: ProjectState,
+    action: PayloadAction<ReloadHapticResponse['clips']>,
+  ) {
+    for (const {clipId, haptic} of action.payload) {
+      const clip = state.clips[clipId];
+      if (!clip) continue;
+
+      clip.timeline = timelineFor(haptic);
+      clip.hasChanges = {amplitude: false, frequency: false};
+      clip.state.present.haptic = haptic;
+      clip.state.present.selectedPoints = [];
+      clip.state.present.selectedEmphasis = undefined;
+      // Reload establishes a new baseline for subsequent edits.
+      clip.state.past = [];
+      clip.state.future = [];
+    }
+  },
 
   /**
    * Update haptic failed
