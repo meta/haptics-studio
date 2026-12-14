@@ -28,6 +28,10 @@ export default function ContextMenu(props: ContextMenuProps): JSX.Element {
   const currentClipId = selectors.project.getCurrentClipId();
   const currentClip = selectors.project.getCurrentClip();
   const selectedClips = selectors.project.getSelectedClips();
+  const clips = selectors.project.getClips();
+  const hasHapticSources = Object.values(clips).some(
+    clip => clip.audio?.hapticPath,
+  );
   const {isSample} = selectors.project.getProjectInfo();
   const windowInfo = selectors.app.getWindowInformation();
   const isOnWindows = selectors.app.isOnWindows();
@@ -130,6 +134,30 @@ export default function ContextMenu(props: ContextMenuProps): JSX.Element {
             {lang('editor.duplicate')}
             <aside>{`${shortcut}D`}</aside>
           </span>
+          {!isSample &&
+          currentClipId &&
+          selectedClips.length === 1 &&
+          selectedClips[0] === currentClipId &&
+          currentClip?.audio?.hapticPath ? (
+            <span
+              onClick={() => {
+                dispatch(
+                  actions.project.requestReloadHaptic({clipId: currentClipId}),
+                );
+                onDismiss();
+              }}>
+              {lang('editor.reload-haptic')}
+            </span>
+          ) : null}
+          {!isSample && hasHapticSources ? (
+            <span
+              onClick={() => {
+                dispatch(actions.project.requestReloadHaptic({}));
+                onDismiss();
+              }}>
+              {lang('editor.reload-all-haptics')}
+            </span>
+          ) : null}
           {!currentClip?.audio?.exists && currentClip?.audio?.path ? (
             <span onClick={onAudioRelocate}>
               {lang('editor.missing-file-button')}

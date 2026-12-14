@@ -239,6 +239,48 @@ export function registerProjectListeners(
   });
 
   listenerMiddleware.startListening({
+    actionCreator: projectSlice.actions.requestReloadHaptic,
+    effect: async (action, listenerApi) => {
+      const {clipId} = action.payload;
+      const {sessionId} = (listenerApi.getState() as RootState).project;
+      if (!sessionId) return;
+
+      const res = await typedInvoke(IpcInvokeChannel.ReloadHaptic, {
+        clipId,
+        sessionId,
+      });
+      if ((listenerApi.getState() as RootState).project.sessionId !== sessionId) {
+        return;
+      }
+      if (res.status === 'canceled') return;
+
+      const {clips = [], errors = []} = res.payload ?? {};
+      if (clips.length > 0) {
+        listenerApi.dispatch(projectSlice.actions.applyReloadedHaptics(clips));
+      }
+
+      const firstError = res.message ?? errors[0];
+      if (clipId !== undefined && !firstError) return;
+
+      let text = firstError;
+      if (clipId === undefined && res.status === 'ok') {
+        const count = clips.length;
+        const summary = `Reloaded ${count} ${count === 1 ? 'clip' : 'clips'}.`;
+        text = firstError
+          ? `${summary} ${errors.length} failed. ${firstError}`
+          : summary;
+      }
+      listenerApi.dispatch(
+        appSlice.actions.showSnackbar({
+          text,
+          snackbarType: firstError ? SnackbarType.Error : SnackbarType.Success,
+          autoDismiss: true,
+        }),
+      );
+    },
+  });
+
+  listenerMiddleware.startListening({
     actionCreator: projectSlice.actions.updateHapticFailure,
     effect: (action, listenerApi) => {
       listenerApi.dispatch(
