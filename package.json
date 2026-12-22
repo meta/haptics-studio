@@ -353,7 +353,7 @@
     "@reduxjs/toolkit": "^1.9.5",
     "adm-zip": "0.6.1",
     "array-move": "3.0.0",
-    "axios": "1.20.0",
+    "axios": "1.21.0",
     "dompurify": "^3.5.0",
     "electron-updater": "6.8.9",
     "electron-window-state": "5.0.3",
