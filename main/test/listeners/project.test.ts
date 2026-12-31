@@ -231,6 +231,7 @@ describe('project listeners', () => {
 
     beforeEach(() => {
       Project.instance.loadContent({...projectMock.defautProjectContent});
+      Project.instance.setProjectFile(projectMock.tmpProjectFile);
       fs.writeFileSync(
         projectMock.projectFile,
         JSON.stringify(projectMock.defautProjectContent, undefined, 2),
@@ -336,6 +337,31 @@ describe('project listeners', () => {
 
       it('should send the new current project', () => {
         expect(WSServer.instance.sendCurrentProject).toHaveBeenCalledTimes(1);
+      });
+
+      it('should update Project.instance.getProjectFile() and persist subsequent edits to the renamed tmp file', async () => {
+        const newTmpProjectFile = path.join(
+          projectMock.tmpPath,
+          `${newProjectName}${Constants.PROJECT.EXTENSION}`,
+        );
+        expect(Project.instance.getProjectFile()).toEqual(newTmpProjectFile);
+
+        // `update_groups` spies on Utils.now without restoring it; provide a fresh timestamp
+        let nowValue = Date.now();
+        jest.spyOn(Utils, 'now').mockImplementation(() => {
+          nowValue += 1;
+          return nowValue;
+        });
+
+        Project.instance.updateMetadata({description: 'edited after rename'});
+        await Project.instance.save(newProjectFile);
+
+        expect(fs.existsSync(projectMock.tmpProjectFile)).toEqual(false);
+        const persisted = JSON.parse(
+          fs.readFileSync(newTmpProjectFile, 'utf-8'),
+        ) as {metadata: {name: string; description?: string}};
+        expect(persisted.metadata.name).toEqual(newProjectName);
+        expect(persisted.metadata.description).toEqual('edited after rename');
       });
     });
 
