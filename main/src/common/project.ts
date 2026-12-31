@@ -259,6 +259,10 @@ export default class Project {
     return this.tmpProjectFile as string;
   };
 
+  public setProjectFile = (tmpProjectFile: string): void => {
+    this.tmpProjectFile = tmpProjectFile;
+  };
+
   /**
    * Generates clip metadata
    * @param { Clip } clip - The clip object

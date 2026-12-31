@@ -211,7 +211,16 @@ function renameProject(): void {
             `${name}${projectFileExt}`,
           );
           fs.renameSync(currentProject.tmpProjectFile, tmpProjectFile);
+          Project.instance.setProjectFile(tmpProjectFile);
           renamedProject.tmpProjectFile = tmpProjectFile;
+
+          const origin = Configs.instance.getCurrentProjectOrigin();
+          if (origin && origin.tmpProjectFile === currentProject.tmpProjectFile) {
+            Configs.instance.setCurrentProjectOrigin({
+              ...origin,
+              tmpProjectFile,
+            });
+          }
         }
 
         // Rename the project file
